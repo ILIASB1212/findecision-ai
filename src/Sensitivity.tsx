@@ -1,3 +1,4 @@
+import { language, localDecimal, t } from "./locale";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
@@ -9,7 +10,7 @@ import {
   post,
   type Analysis,
 } from "./api";
-import { margin, ratio } from "./finance";
+import { margin, ratio, curveExplanation } from "./finance";
 
 const crossing = z.object({
   state: z.enum(["found", "missing", "undefined", "limit", "below"]),
@@ -53,6 +54,11 @@ function matches(s: Series, v: Analysis) {
   );
 }
 
+export async function reportSeries(v: Analysis, signal: AbortSignal) {
+  const s = shape.parse(await post("sensitivity", v.inputs, signal));
+  if (!matches(s, v)) throw Error("Unexpected sensitivity response");
+  return s;
+}
 export function Sensitivity({ v, enabled, load }: Props) {
   const cache = useRef<Series[]>([]);
   const [series, setSeries] = useState<Series>();
@@ -86,45 +92,50 @@ export function Sensitivity({ v, enabled, load }: Props) {
   if (v.cash_flow === null || v.current.service === null)
     return (
       <p className="muted">
-        Sensitivity and break-even require both annual cash flow and debt
-        service.
+        {t(
+          "Sensitivity and break-even require both annual cash flow and debt service.",
+        )}
       </p>
     );
   if (failed)
     return (
       <p role="alert">
-        Sensitivity unavailable.{" "}
+        {t("Sensitivity unavailable.")}{" "}
         <button className="plain" onClick={() => setRetry((n) => n + 1)}>
-          Retry chart
+          {t("Retry chart")}
         </button>
       </p>
     );
   if (!series || !matches(series, v))
     return (
       <div className="curve-loading" role="status">
-        Calculating sensitivity…
+        {t("Calculating sensitivity…")}
       </div>
     );
   const limit = series.crossings["1.00"];
   const messages = {
-    below:
+    below: t(
       "Cash flow is below existing service. No nonnegative additional principal achieves 1.00× coverage.",
-    missing: "Annual inputs are missing.",
-    undefined:
+    ),
+    missing: t("Annual inputs are missing."),
+    undefined: t(
       "Coverage at zero principal is undefined because annual debt service is zero. No nonnegative additional principal achieves 1.00× coverage.",
-    limit: "Coverage holds through the 10,000,000 MAD application limit.",
-    found: "Largest loan with at least 1.00× coverage",
+    ),
+    limit: t("Coverage holds through the 10,000,000 MAD application limit."),
+    found: t("Largest loan with at least 1.00× coverage"),
   };
   return (
     <section
       className="sensitivity"
-      aria-label="Loan sensitivity"
+      aria-label={t("Loan sensitivity")}
       aria-disabled={!enabled}
     >
       <div className="between">
         <h3>
-          Coverage by loan amount{" "}
-          {v.inputs.overrides && <span className="hypo">Hypothetical</span>}
+          {t("Coverage by loan amount")}{" "}
+          {v.inputs.overrides && (
+            <span className="hypo">{t("Hypothetical")}</span>
+          )}
         </h3>
         <button
           className="plain"
@@ -132,7 +143,7 @@ export function Sensitivity({ v, enabled, load }: Props) {
           aria-expanded={show}
           onClick={() => setShow(!show)}
         >
-          Find 1.00× break-even
+          {t("Find 1.00× break-even")}
         </button>
       </div>
       {!show && (limit.state === "below" || limit.state === "undefined") && (
@@ -144,8 +155,9 @@ export function Sensitivity({ v, enabled, load }: Props) {
             {messages[limit.state]}{" "}
             {limit.state === "found" && <b>{group(limit.principal)} MAD</b>}
             <small>
-              At {series.annual_rate_pct}% for {series.term_years} years.
-              Analytical limit only, not a credit recommendation.
+              {t("At")} {localDecimal(series.annual_rate_pct)}%{" "}
+              {language() === "fr" ? "sur" : "for"} {series.term_years}{" "}
+              {t("years. Analytical limit only, not a credit recommendation.")}
             </small>
           </div>
           {limit.principal !== null && (
@@ -154,13 +166,19 @@ export function Sensitivity({ v, enabled, load }: Props) {
               disabled={!enabled}
               onClick={() => load(limit.principal!)}
             >
-              Use this amount
+              {t("Use this amount")}
             </button>
           )}
         </div>
       )}
-      {series.points.length > 0 && (
-        <Plot enabled={enabled} v={v} series={series} load={load} />
+      {v.projected.dscr_exact === null ? (
+        <p className="muted curve-empty" role="status">
+          {curveExplanation(v)}
+        </p>
+      ) : (
+        series.points.length > 0 && (
+          <Plot enabled={enabled} v={v} series={series} load={load} />
+        )
       )}
     </section>
   );
@@ -220,11 +238,13 @@ function Plot({
     top = 14,
     bottom = 138;
   // Compress extreme tails only, preserving linear space around policy thresholds.
+  const peak = Math.max(...points.map((p) => Math.abs(Number(p.dscr_exact))));
+  const compression = 0.65 / Math.max(1, Math.log1p(peak));
   const scale = (n: number) =>
     n > 1.5
-      ? 1.5 + 0.18 * Math.tanh(Math.log(n / 1.5))
+      ? 1.5 + compression * Math.log1p(n - 1.5)
       : n < 0
-        ? 0.18 * Math.tanh(n)
+        ? -compression * Math.log1p(-n)
         : n;
   const values = points.map((p) => scale(Number(p.dscr_exact)));
   const minY = Math.min(0.91, Math.min(...values) - 0.06);
@@ -247,9 +267,9 @@ function Plot({
   }
   const hint =
     money(active.principal) +
-    " MAD · Payment " +
+    t(" MAD · Payment ") +
     group(active.payment) +
-    " · Margin " +
+    t(" · Margin ") +
     margin(active).label +
     " · DSCR " +
     ratio(active);
@@ -263,7 +283,7 @@ function Plot({
         role="slider"
         aria-disabled={!enabled}
         tabIndex={enabled ? 0 : -1}
-        aria-label="Principal on coverage curve"
+        aria-label={t("Principal on coverage curve")}
         aria-valuemin={Number(points[0].principal)}
         aria-valuemax={Number(points.at(-1)!.principal)}
         aria-valuenow={Number(active.principal)}
@@ -318,8 +338,8 @@ function Plot({
               stroke={n === 1 ? "#b55026" : "#77988d"}
               strokeDasharray="5 4"
             />
-            <text x="0" y={y(n) + 4}>
-              {n.toFixed(2)}×
+            <text x="0" y={y(n) + (n === 1 ? 7 : 1)}>
+              {localDecimal(n.toFixed(2))}×
             </text>
           </g>
         ))}
@@ -367,7 +387,7 @@ function Plot({
           0
         </text>
         <text x={(left + right) / 2} textAnchor="middle" y={158}>
-          Principal · MAD
+          {t("Principal · MAD")}
         </text>
         <text x={right} textAnchor="end" y={158}>
           {group(String(Math.ceil(max)))}
@@ -375,12 +395,20 @@ function Plot({
       </svg>
       <div className="point-info">
         <b>
-          {!enabled ? "Historical" : active === exact ? "Selected" : "Preview"}{" "}
+          {!enabled
+            ? t("Historical")
+            : active === exact
+              ? t("Selected")
+              : t("Preview")}{" "}
           · {money(active.principal)} MAD
         </b>
-        <span>Payment {group(active.payment)}</span>
-        <span>Margin {margin(active).label}</span>
-        <span>DSCR {ratio(active)}</span>
+        <span>
+          {t("Payment")} {group(active.payment)}
+        </span>
+        <span>
+          {t("Margin")} {margin(active).label}
+        </span>
+        <span title={group(active.dscr) + "×"}>DSCR {ratio(active)}</span>
       </div>
       <div className="crossings">
         {(["1.00", "1.25"] as const).map((k) => {
@@ -392,16 +420,18 @@ function Plot({
               disabled={!enabled}
               onClick={() => enabled && load(c.principal!)}
             >
-              {k}× limit · {group(c.principal)} MAD
+              {localDecimal(k)}
+              {t("× limit ·")} {group(c.principal)} MAD
             </button>
           ) : null;
         })}
       </div>
       <small>
         {values.some((n) => n < 0 || n > 1.5) &&
-          "Vertical scale compressed outside 0–1.50×. "}
-        Hover or use arrow keys to preview. Tap a point or press Enter to load
-        it.
+          t("Vertical scale compressed outside 0–1.50×. ")}
+        {t(
+          "Hover or use arrow keys to preview. Tap a point or press Enter to load it.",
+        )}
       </small>
     </>
   );

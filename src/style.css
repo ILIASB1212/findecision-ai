@@ -743,7 +743,7 @@ dialog::backdrop {
     width: 100%;
     gap: 8px;
   }
-  .selectors label:first-child {
+  .selectors label {
     flex: 1;
     min-width: 0;
   }
@@ -1806,5 +1806,202 @@ main.wrap {
   }
   .business-tools {
     gap: 0;
+  }
+}
+
+#root .lang,
+#root .tour-start {
+  background: transparent;
+  border: 1px solid #ffffff55;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 36px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+#root .lang:hover,
+#root .tour-start:hover {
+  background: #ffffff17;
+}
+#root .tour-start {
+  border-color: transparent;
+}
+#root .tour-start svg {
+  position: static;
+  width: 17px;
+}
+.calc-tools {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.draft-alert {
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff3dc;
+  color: #753510;
+  font-size: 13px;
+}
+.draft-alert button + button {
+  margin-left: 10px;
+}
+#root .attached {
+  margin: 0 0 5px;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+#root .attached summary {
+  min-height: 26px;
+  padding: 2px;
+  color: #135642;
+  font-size: 13px;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.attached p {
+  margin: 4px 0;
+}
+.tour-focus {
+  outline: 3px solid #239e72;
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+.tour {
+  position: fixed;
+  right: max(20px, calc((100vw - 1320px) / 2));
+  bottom: 20px;
+  z-index: 40;
+  width: min(385px, calc(100% - 24px));
+  padding: 14px 20px 16px;
+  background: white;
+  border: 1px solid #8ebdab;
+  box-shadow: 0 10px 45px #072d2633;
+  border-radius: 16px;
+}
+.tour-left {
+  left: max(20px, calc((100vw - 1320px) / 2));
+}
+.tour h3 {
+  font-size: 19px;
+  outline: none;
+}
+.tour small {
+  font-weight: 600;
+  color: #126449;
+}
+.tour p {
+  margin: 6px 0 12px;
+  line-height: 1.45;
+  font-size: 14px;
+  color: var(--muted);
+}
+#root .tour .run {
+  min-height: 36px;
+}
+#root .tour .plain {
+  min-height: 32px;
+}
+.point-info span,
+.point-info b,
+.compare-line > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#root .chart .metric.compact {
+  font-size: clamp(18px, 2vw, 24px);
+}
+:lang(fr) .scenario-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 940px) {
+  .tour-left {
+    top: 54px;
+    bottom: auto !important;
+  }
+  .tour,
+  .tour-left {
+    right: 12px;
+    left: auto;
+    bottom: 10px;
+    max-height: 48dvh;
+    overflow: auto;
+  }
+  .nav-actions {
+    gap: 12px;
+  }
+}
+@media (max-width: 680px) {
+  #root .export span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #root .export {
+    min-width: 30px;
+    justify-content: center;
+  }
+  .calc-tools {
+    gap: 6px;
+  }
+  .nav-actions {
+    gap: 7px;
+  }
+  #root .lang {
+    padding: 0 7px;
+    font-size: 12px;
+    min-width: 30px;
+  }
+  #root .tour-start svg {
+    display: none;
+  }
+  #root .tour-start {
+    padding: 0 3px;
+    font-size: 12px;
+  }
+  .selectors {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #root .connect {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  #root .connect svg {
+    display: none;
+  }
+  #root .calculator .between {
+    flex-wrap: wrap;
+  }
+  #root .mode-line {
+    gap: 2px;
+  }
+  #root .chart .metric {
+    letter-spacing: -0.04em;
+  }
+  .chart .metric.compact {
+    white-space: normal;
+  }
+  #root .business-tools .plain {
+    font-size: 12px;
+  }
+  :lang(fr) .chat-context {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 370px) {
+  .brand {
+    font-size: 16px;
+  }
+  #root .tour-start svg {
+    display: none;
   }
 }

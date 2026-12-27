@@ -1,0 +1,54 @@
+{
+  "atlas": {
+    "name": "Atlas Components",
+    "fixed_assets": "900000",
+    "inventory": "220000",
+    "receivables": "300000",
+    "cash": "30000",
+    "equity": "750000",
+    "debt": "500000",
+    "payables": "100000",
+    "overdraft": "100000",
+    "cash_flow": "224000",
+    "debt_service": "200000"
+  },
+  "cedar": {
+    "name": "Cedar Instruments",
+    "fixed_assets": "900000",
+    "inventory": "220000",
+    "receivables": "300000",
+    "cash": "130000",
+    "equity": "930000",
+    "debt": "500000",
+    "payables": "100000",
+    "overdraft": "20000",
+    "cash_flow": "480000",
+    "debt_service": "180000"
+  },
+  "dune": {
+    "name": "Dune Logistics",
+    "fixed_assets": "900000",
+    "inventory": "220000",
+    "receivables": "300000",
+    "cash": "30000",
+    "equity": "750000",
+    "debt": "500000",
+    "payables": "100000",
+    "overdraft": "100000",
+    "cash_flow": null,
+    "debt_service": "200000"
+  },
+  "restricted": {
+    "name": "Restricted fixture",
+    "fixed_assets": "900000",
+    "inventory": "220000",
+    "receivables": "300000",
+    "cash": "30000",
+    "equity": "750000",
+    "debt": "500000",
+    "payables": "100000",
+    "overdraft": "100000",
+    "cash_flow": "224000",
+    "debt_service": "200000"
+  }
+}

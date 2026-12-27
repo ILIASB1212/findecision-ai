@@ -1,9 +1,11 @@
+import { t, language, setLanguage } from "./locale";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState } from "react";
 import { AiConnect } from "@tensorpass/aiconnect";
 import { AiConnectProvider, useAiConnect } from "@tensorpass/aiconnect-react";
 import "@tensorpass/aiconnect-react/styles.css";
 import {
+  CircleHelp,
   BookOpen,
   Building2,
   CalendarDays,
@@ -12,6 +14,7 @@ import {
   Unplug,
   X,
 } from "lucide-react";
+import { Tour } from "./Tour";
 import { useScenario } from "./useScenario";
 import { Calculator } from "./Calculator";
 import { Chat, failureMessage, type ChatHandle } from "./Chat";
@@ -35,6 +38,8 @@ const client = new AiConnect({
   signInCallback: "/callback.html",
 });
 function App() {
+  const [lang, choose] = useState(language);
+  const [tour, setTour] = useState(false);
   const [session, setSession] = useState<Session>();
   const [id, setId] = useState("atlas");
   const [loadError, setLoadError] = useState(false);
@@ -80,7 +85,7 @@ function App() {
       await client.disconnect();
       setConnectionError("");
     } catch {
-      setConnectionError("Disconnect failed. Check your account and retry.");
+      setConnectionError(t("Disconnect failed. Check your account and retry."));
     }
   }
   const problem =
@@ -88,12 +93,12 @@ function App() {
     (state.status === "error"
       ? failureMessage(state.code + " " + state.message)
       : state.status === "noWallet" && state.signInFailure
-        ? "Sign-in failed. Retry or choose another account."
+        ? t("Sign-in failed. Retry or choose another account.")
         : "");
   return (
     <>
       <a href="#calculator" className="skip">
-        Skip to calculator
+        {t("Skip to calculator")}
       </a>
       <header className="mast">
         <svg
@@ -144,8 +149,20 @@ function App() {
               rel="noreferrer"
             >
               <BookOpen />
-              Methodology
+              {t("Methodology")}
             </a>
+            <button
+              className="lang"
+              lang={lang === "fr" ? "en" : "fr"}
+              aria-label={lang === "fr" ? "English" : "Français"}
+              onClick={() => {
+                const next = lang === "en" ? "fr" : "en";
+                setLanguage(next);
+                choose(next);
+              }}
+            >
+              {lang === "fr" ? "EN" : "FR"}
+            </button>
             <button
               className="connect"
               onClick={connected ? disconnect : connect}
@@ -153,23 +170,31 @@ function App() {
             >
               {connected ? <Unplug /> : <Plug />}
               {connected
-                ? "Disconnect"
+                ? t("Disconnect")
                 : connecting
-                  ? "Connecting…"
-                  : "Connect AI"}
+                  ? t("Connecting…")
+                  : t("Connect AI")}
             </button>
           </div>
         </nav>
         <div className="hero wrap">
           <div>
-            <h1>Loan simulator</h1>
-            <p>{notice}</p>
+            <h1>{t("Loan simulator")}</h1>
+            <p>{t(notice)}</p>
           </div>
           <div className="selectors">
+            <button
+              className="tour-start"
+              onClick={() => setTour(true)}
+              disabled={!session}
+            >
+              <CircleHelp />
+              {lang === "fr" ? "Visite" : "Take a tour"}
+            </button>
             <label>
               <Building2 />
               <select
-                aria-label="Company"
+                aria-label={t("Company")}
                 value={id}
                 onChange={(e) => changeCompany(e.target.value)}
               >
@@ -193,7 +218,7 @@ function App() {
           <p className="problem" role="alert">
             {problem}{" "}
             <button className="plain" onClick={connect}>
-              Choose account
+              {t("Choose account")}
             </button>
           </p>
         )}
@@ -206,48 +231,52 @@ function App() {
             edit={changeDraft}
             connect={connect}
             connected={connected}
+            tour={tour}
+            endTour={() => setTour(false)}
           />
         ) : loadError ? (
           <div role="alert" className="panel">
-            Cannot start the local session. Check the API on port 8000.{" "}
+            {t("Cannot start the local session. Check the API on port 8000.")}{" "}
             <button className="plain" onClick={start}>
-              Retry
+              {t("Retry")}
             </button>
           </div>
         ) : (
           <p role="status" className="panel">
-            Loading financial snapshot…
+            {t("Loading financial snapshot…")}
           </p>
         )}
-        <footer>FinDecision AI · {notice}</footer>
+        <footer>FinDecision AI · {t(notice)}</footer>
       </main>
       <dialog ref={dialog} aria-labelledby="consent">
         <div className="between">
-          <h2 id="consent">Connect through TensorPass</h2>
+          <h2 id="consent">{t("Connect through TensorPass")}</h2>
           <button
             className="plain"
-            aria-label="Close"
+            aria-label={t("Close")}
             onClick={() => dialog.current?.close()}
           >
             <X />
           </button>
         </div>
-        <p>{notice}</p>
+        <p>{t(notice)}</p>
         <p>
-          Choose your AI account. TensorPass sends this conversation and tool
-          outputs from the browser to that provider. The local server receives
-          tool arguments. Only use synthetic information.
+          {t(
+            "Choose your AI account. TensorPass sends this conversation and tool outputs from the browser to that provider. The local server receives tool arguments. Only use synthetic information.",
+          )}
         </p>
         {state.status === "noWallet" && (
           <p>
-            No AI Wallet detected. Use a supported browser sign-in or install
-            and unlock the extension.
+            {t(
+              "No AI Wallet detected. Use a supported browser sign-in or install and unlock the extension.",
+            )}
           </p>
         )}
         {!siteKey && (
           <p className="alert">
-            Site key missing. Set VITE_TENSORPASS_SITE_KEY in .env and restart
-            Vite for TensorPass sign-in. An installed wallet can still connect.
+            {t(
+              "Site key missing. Set VITE_TENSORPASS_SITE_KEY in .env and restart Vite for TensorPass sign-in. An installed wallet can still connect.",
+            )}
           </p>
         )}
         <button
@@ -257,7 +286,7 @@ function App() {
             openPicker();
           }}
         >
-          Choose account
+          {t("Choose account")}
         </button>
       </dialog>
     </>
@@ -270,6 +299,8 @@ function Workspace({
   edit,
   connect,
   connected,
+  tour,
+  endTour,
 }: {
   id: string;
   company: string;
@@ -277,6 +308,8 @@ function Workspace({
   edit: (draft: Draft) => void;
   connect: () => void;
   connected: boolean;
+  tour: boolean;
+  endTour: () => void;
 }) {
   const model = useScenario(id, draft, edit);
   const conversation = useRef<ChatHandle>(null);
@@ -288,16 +321,18 @@ function Workspace({
   }
   return (
     <>
+      {tour && <Tour model={model} close={endTour} />}
       <div className="phone-switch">
         <button className="plain" onClick={() => jump("calculator")}>
-          Calculator
+          {t("Calculator")}
         </button>
         <button className="plain" onClick={() => jump("chat")}>
-          TensorPass chat
+          {t("TensorPass chat")}
         </button>
       </div>
       <div className="workspace">
         <Calculator
+          company={company}
           model={model}
           ask={
             connected

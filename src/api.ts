@@ -44,6 +44,7 @@ const evidenceId = z.union([
   z.enum(["flows", "balance", "coverage", "annuity", "treasury", "sample"]),
 ]);
 const source = z.object({
+  fr: z.object({ section: z.string(), excerpt: z.string() }),
   id: evidenceId,
   section: z.string(),
   excerpt: z.string(),
@@ -51,6 +52,7 @@ const source = z.object({
   version: z.string(),
 });
 const result = z.object({
+  evidence: z.array(evidenceId),
   service: amount.nullable(),
   service_exact: decimal.nullable(),
   dscr: amount.nullable(),
@@ -70,6 +72,12 @@ const result = z.object({
   policy: z.literal("demo-v1"),
 });
 const liquidity = z.object({
+  assets: amount,
+  funding: amount,
+  balanced: z.boolean(),
+  cash_less_overdraft: amount,
+  warnings: z.array(z.string()),
+  evidence: z.array(evidenceId),
   fr: amount,
   bfr: amount,
   treasury: amount.nullable(),
@@ -87,6 +95,9 @@ export const sessionSchema = z.object({
 });
 export type Session = z.infer<typeof sessionSchema>;
 const base = context.extend({
+  company: z.string(),
+  unit: z.literal("MAD"),
+  evidence: z.array(evidenceId).optional(),
   notice: z.literal(notice),
   snapshot_version: z.literal("fy25-v1"),
   sources: z.array(source),
@@ -126,11 +137,15 @@ export const output = z.discriminatedUnion("tool", [
 ]);
 export type Analysis = z.infer<typeof loan>;
 export type Output = z.infer<typeof output>;
+export function localSource(doc: z.infer<typeof source>) {
+  return language() === "fr" ? { ...doc, ...doc.fr } : doc;
+}
 export const section = (id: string, key: string) =>
   "/api/docs/" +
   encodeURIComponent(id) +
   "/" +
   FY +
+  (language() === "fr" ? "?lang=fr" : "") +
   "#" +
   encodeURIComponent(key);
 let renewal: Promise<boolean> | undefined;
@@ -175,10 +190,10 @@ export async function post(path: string, args?: unknown, signal?: AbortSignal) {
   if (!response.ok)
     throw new Error(
       response.status === 401
-        ? "Session expired. Reload this page."
+        ? t("Session expired. Reload this page.")
         : response.status === 429
-          ? "Too many requests. Retry in a minute."
-          : "Financial service unavailable. Retry shortly.",
+          ? t("Too many requests. Retry in a minute.")
+          : t("Financial service unavailable. Retry shortly."),
     );
   return response.json();
 }
@@ -211,16 +226,16 @@ export function parseFlow(key: keyof CompanyOverrides, raw: string) {
     .replace(/,(?=\d{3}(?:,|\.|$))/g, "")
     .replace(",", ".");
   if (key === "debt_service" && text.startsWith("-"))
-    throw new Error("Existing debt payments cannot be negative.");
+    throw new Error(t("Existing debt payments cannot be negative."));
   if (
     !/^-?(?:\d{1,9}|\d{1,3}(?:[ ,]\d{3}){1,2})(?:[.,]\d{1,2})?$/.test(text) ||
     !/^-?\d{1,9}(?:\.\d{1,2})?$/.test(value) ||
     Math.abs(Number(value)) > 100000000
   )
     throw new Error(
-      "Enter " +
+      t("Enter ") +
         (key === "cash_flow" ? "−100,000,000" : "0") +
-        " to 100,000,000 MAD with up to two decimal places.",
+        t(" to 100,000,000 MAD with up to two decimal places."),
     );
   const [whole, part = ""] = value.replace(/^-/, "").split(".");
   return (
@@ -249,12 +264,14 @@ export function inputs(d: Draft, id: string) {
     Number(principal) > 10000000
   )
     throw new Error(
-      "Enter a principal from 0 to 10,000,000 MAD with up to two decimal places.",
+      t(
+        "Enter a principal from 0 to 10,000,000 MAD with up to two decimal places.",
+      ),
     );
   if (!/^\d{1,2}(?:\.\d{1,8})?$/.test(rate) || Number(rate) > 50)
-    throw new Error("Enter an annual percentage rate from 0 to 50.");
+    throw new Error(t("Enter an annual percentage rate from 0 to 50."));
   if (!/^\d{1,2}$/.test(d.term_years) || term < 1 || term > 30)
-    throw new Error("Enter a whole term from 1 to 30 years.");
+    throw new Error(t("Enter a whole term from 1 to 30 years."));
   return {
     case_id: id,
     period: FY,
@@ -292,10 +309,10 @@ export function companySummary(v: Analysis) {
   return (["cash_flow", "debt_service"] as const)
     .map(
       (key) =>
-        (key === "cash_flow" ? "Cash flow" : "Existing service") +
+        t(key === "cash_flow" ? "Cash flow" : "Existing service") +
         " " +
         group(effective[key]) +
-        (effective[key] === null ? "" : " MAD (" + provenance[key] + ")"),
+        (effective[key] === null ? "" : " MAD (" + t(provenance[key]) + ")"),
     )
     .join(" · ");
 }

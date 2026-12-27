@@ -1,3 +1,4 @@
+import { t, language, localDecimal } from "./locale";
 import { group, type Analysis } from "./api";
 
 type Figures = Pick<
@@ -22,21 +23,19 @@ export function direction(b: string, a: string) {
 export function difference(b: string | null, a: string | null, suffix = "") {
   if (b === null || a === null) return "—";
   const diff = units(b) - units(a);
-  if (!diff) return "0.00" + suffix;
+  if (!diff) return localDecimal("0.00") + suffix;
   const sign = diff > 0 ? "+" : "−";
   const absolute = diff < 0 ? -diff : diff;
   if (absolute * 100n < scale)
     return (
-      (diff > 0 ? "Up" : "Down") + " by less than 0.01" + (suffix || " MAD")
+      (diff > 0 ? t("Up") : t("Down")) +
+      t(" by less than 0.01") +
+      (suffix || " MAD")
     );
   const cents = (absolute * 100n + scale / 2n) / scale;
-  return (
-    sign +
-    group(String(cents / 100n)) +
-    "." +
-    String(cents % 100n).padStart(2, "0") +
-    suffix
-  );
+  const value =
+    String(cents / 100n) + "." + String(cents % 100n).padStart(2, "0");
+  return sign + (suffix === "×" ? ratioText(value) : group(value)) + suffix;
 }
 
 export function transition(a: Analysis, b: Analysis) {
@@ -47,17 +46,32 @@ export function transition(a: Analysis, b: Analysis) {
   )
     return "";
   return (
-    "Rounding hides the crossing of the " +
-    b.projected.dscr +
-    "× threshold. " +
+    t("Rounding hides the crossing of the ") +
+    localDecimal(b.projected.dscr) +
+    t("× threshold. ") +
     (a.payment === b.payment && a.payment_exact !== b.payment_exact
-      ? "The annual payments round to the same amount. "
+      ? t("The annual payments round to the same amount. ")
       : "") +
-    "The rule uses unrounded DSCR."
+    t("The rule uses unrounded DSCR.")
   );
 }
-export function ratio(v: Pick<Figures, "dscr" | "dscr_exact">) {
-  if (v.dscr === null || v.dscr_exact === null) return "Unavailable";
+export function ratioText(value: string) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return t("Unavailable");
+  if (Math.abs(n) < 100000) return group(value);
+  const [base, exponent] = n.toExponential(2).split("e+");
+  return "≈" + localDecimal(base) + "e" + exponent;
+}
+export function ratio(
+  v: Pick<Figures, "dscr" | "dscr_exact"> & { service_exact?: string | null },
+) {
+  if (
+    v.dscr === null &&
+    v.service_exact != null &&
+    units(v.service_exact) === 0n
+  )
+    return t("Not applicable");
+  if (v.dscr === null || v.dscr_exact === null) return t("Unavailable");
   const distance = units(v.dscr_exact) - units(v.dscr);
   const mark =
     (v.dscr === "1.00" || v.dscr === "1.25") && distance !== 0n
@@ -65,57 +79,72 @@ export function ratio(v: Pick<Figures, "dscr" | "dscr_exact">) {
         ? "<"
         : ">"
       : "";
-  return mark + v.dscr + "×";
+  if (units(v.dscr) === 0n && distance !== 0n)
+    return (distance < 0n ? ">−" : "<") + localDecimal("0.01") + "×";
+  return mark + ratioText(v.dscr) + "×";
 }
 export function margin(v: Pick<Figures, "margin" | "margin_exact">) {
   if (v.margin === null || v.margin_exact === null)
     return {
       kind: "missing",
-      title: "Annual margin unavailable",
-      label: "Unavailable",
-      detail: "Annual cash flow or debt service is missing.",
+      title: t("Annual margin unavailable"),
+      label: t("Unavailable"),
+      detail: t("Annual cash flow or debt service is missing."),
     };
   const value = units(v.margin_exact);
   if (!value)
     return {
       kind: "even",
-      title: "Exactly covered",
-      label: "0.00",
-      detail: "Available cash flow equals annual debt service.",
+      title: t("Exactly covered"),
+      label: localDecimal("0.00"),
+      detail: t("Available cash flow equals annual debt service."),
     };
   const negative = value < 0n;
   const amount =
     (negative ? -value : value) * 100n < scale
-      ? "less than 0.01"
+      ? t("less than 0.01")
       : group(v.margin.replace(/^-/, ""));
   return {
     kind: negative ? "short" : "surplus",
     title:
-      (negative ? "Annual shortfall of " : "Annual surplus of ") +
+      (negative ? t("Annual shortfall of ") : t("Annual surplus of ")) +
       amount +
       " MAD",
     label:
-      (amount.startsWith("less")
+      (amount === t("less than 0.01")
         ? negative
-          ? "Short by "
-          : "Surplus of "
+          ? t("Short by ")
+          : t("Surplus of ")
         : negative
           ? "−"
           : "+") + amount,
     detail: negative
-      ? (amount.startsWith("less") || v.margin.startsWith("-0.")
-          ? "Short by " + amount + " MAD per year. "
-          : "") + "Debt service exceeds available cash flow."
-      : "Cash flow exceeds annual debt service.",
+      ? (amount === t("less than 0.01") || v.margin.startsWith("-0.")
+          ? t("Short by ") + amount + t(" MAD per year. ")
+          : "") + t("Debt service exceeds available cash flow.")
+      : t("Cash flow exceeds annual debt service."),
   };
+}
+export function zeroService(v: Analysis) {
+  return (
+    v.projected.service_exact !== null &&
+    units(v.projected.service_exact) === 0n
+  );
+}
+export function curveExplanation(v: Analysis) {
+  return zeroService(v)
+    ? t(
+        "There is no debt payment at this loan amount. Enter a positive loan amount or existing payment to see the coverage curve.",
+      )
+    : missing(v);
 }
 export function missing(v: Analysis) {
   if (v.cash_flow === null)
-    return "Annual cash flow is missing. Coverage cannot be calculated.";
+    return t("Annual cash flow is missing. Coverage cannot be calculated.");
   if (v.projected.service === null)
-    return "Annual debt service is missing. Coverage cannot be calculated.";
+    return t("Annual debt service is missing. Coverage cannot be calculated.");
   if (v.projected.dscr === null)
-    return "Annual debt service is zero. Coverage is undefined.";
+    return t("Annual debt service is zero. Coverage is undefined.");
   return "";
 }
 export function reason(v: Analysis) {
@@ -124,12 +153,18 @@ export function reason(v: Analysis) {
     missing(v) ||
     b.rule +
       " · " +
-      b.reasons.join(" ") +
-      " Rules use unrounded coverage." +
-      (/^[<>]/.test(ratio(b))
-        ? " Rounding hides a value just " +
-          (ratio(b).startsWith("<") ? "below " : "above ") +
-          b.dscr +
+      b.reasons.map(t).join(" ") +
+      t(" Rules use unrounded coverage.") +
+      (/^[<>]1/.test(ratio(b))
+        ? t(" Rounding hides a value just ") +
+          (ratio(b).startsWith("<")
+            ? language() === "fr"
+              ? "sous "
+              : "below "
+            : language() === "fr"
+              ? "au-dessus de "
+              : "above ") +
+          localDecimal(b.dscr!) +
           "×."
         : "")
   );

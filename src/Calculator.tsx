@@ -1,5 +1,7 @@
+import { language, localDecimal, t } from "./locale";
 import { ArrowRight, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
+import { ExportReport } from "./ExportReport";
 import { CompanyAssumptions } from "./CompanyAssumptions";
 import { group, type defaults } from "./api";
 import { Results, type Ask } from "./Results";
@@ -18,7 +20,15 @@ function numeric(key: keyof typeof defaults, text: string) {
       : text;
   return Number(value.replace(",", "."));
 }
-export function Calculator({ model: m, ask }: { model: Scenario; ask?: Ask }) {
+export function Calculator({
+  model: m,
+  ask,
+  company,
+}: {
+  model: Scenario;
+  ask?: Ask;
+  company: string;
+}) {
   const [large, toggle] = useState(false);
   const wide =
     large || numeric("principal_mad", m.draft.principal_mad) > 1000000;
@@ -32,18 +42,21 @@ export function Calculator({ model: m, ask }: { model: Scenario; ask?: Ask }) {
       <div className="between">
         <h2>
           <SlidersHorizontal />
-          Local calculator
+          {t("Local calculator")}
         </h2>
-        <button
-          className="plain"
-          onClick={() => {
-            toggle(false);
-            m.reset();
-          }}
-        >
-          <RotateCcw />
-          Reset
-        </button>
+        <div className="calc-tools">
+          <ExportReport company={company} model={m} />
+          <button
+            className="plain"
+            onClick={() => {
+              toggle(false);
+              m.reset();
+            }}
+          >
+            <RotateCcw />
+            {t("Reset")}
+          </button>
+        </div>
       </div>
       <CompanyAssumptions model={m} />
       <form
@@ -53,7 +66,9 @@ export function Calculator({ model: m, ask }: { model: Scenario; ask?: Ask }) {
           m.flush();
         }}
       >
-        {fields.map(([key, label, suffix, min, limit, step]) => {
+        {fields.map(([key, name, unit, min, limit, step]) => {
+          const label = t(name),
+            suffix = t(unit);
           const value = numeric(key, m.draft[key]);
           const max = key === "principal_mad" && !wide ? 1000000 : limit;
           const valid = Number.isFinite(value) && value >= min && value <= max;
@@ -65,7 +80,13 @@ export function Calculator({ model: m, ask }: { model: Scenario; ask?: Ask }) {
                   <input
                     aria-label={label}
                     inputMode={key === "term_years" ? "numeric" : "decimal"}
-                    value={m.draft[key]}
+                    value={
+                      language() === "fr" &&
+                      key === "principal_mad" &&
+                      /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(m.draft[key])
+                        ? localDecimal(m.draft[key])
+                        : m.draft[key]
+                    }
                     maxLength={20}
                     onChange={(e) => update(key, e.target.value)}
                   />
@@ -75,9 +96,9 @@ export function Calculator({ model: m, ask }: { model: Scenario; ask?: Ask }) {
               <input
                 className="range"
                 type="range"
-                aria-label={label + " slider"}
+                aria-label={label + " " + t("slider")}
                 aria-valuetext={
-                  valid ? m.draft[key] + " " + suffix : "Enter a valid value"
+                  valid ? m.draft[key] + " " + suffix : t("Enter a valid value")
                 }
                 min={min}
                 max={max}
@@ -139,7 +160,7 @@ export function Calculator({ model: m, ask }: { model: Scenario; ask?: Ask }) {
           );
         })}
         <button className="run" type="submit" disabled={busy}>
-          Run scenario
+          {t("Run scenario")}
           <ArrowRight />
         </button>
       </form>
@@ -149,23 +170,25 @@ export function Calculator({ model: m, ask }: { model: Scenario; ask?: Ask }) {
           disabled={numeric("principal_mad", m.draft.principal_mad) > 1000000}
           onClick={() => toggle(!large)}
         >
-          Slider range · {wide ? "10M" : "1M"} MAD
+          {t("Slider range ·")} {wide ? "10M" : "1M"} MAD
         </button>
         <span role="status" className={busy ? "updating" : undefined}>
           {busy
-            ? "Updating…"
+            ? t("Updating…")
             : m.phase === "pending"
-              ? "Inputs changed · Updating"
-              : "Auto-calculate on"}
+              ? t("Inputs changed · Updating")
+              : t("Auto-calculate on")}
         </span>
       </div>
       {m.message && (
         <div role="alert">
-          {m.phase === "invalid" ? "Check inputs · " : "Request failed · "}
+          {m.phase === "invalid"
+            ? t("Check inputs · ")
+            : t("Request failed · ")}
           {m.message}
           {m.phase === "failed" && (
             <button className="plain" onClick={m.flush}>
-              Retry calculation
+              {t("Retry calculation")}
             </button>
           )}
         </div>

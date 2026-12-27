@@ -1,3 +1,4 @@
+import { t } from "./locale";
 import { useEffect, useState, type ReactNode } from "react";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { type ChatTurn } from "@tensorpass/aiconnect-react";
@@ -83,6 +84,7 @@ export function Reply({
 }
 
 const tasks: Record<string, string> = {
+  compare_scenarios: "Calculating debt coverage",
   simulate_loan: "Calculating debt coverage",
   analyze_liquidity: "Checking working capital",
   search_evidence: "Looking up sources",
@@ -101,16 +103,16 @@ export function Progress({ turn }: { turn: ChatTurn }) {
   }, []);
   const active = turn.tools.find((t) => t.visible !== false && !t.result);
   const message = active
-    ? tasks[active.call.name]
+    ? t(tasks[active.call.name] ?? "Running a tool")
     : turn.answer
-      ? "Receiving your answer"
+      ? t("Receiving your answer")
       : turn.tools.length
-        ? "Waiting for AI analysis"
-        : "Waiting for the AI provider";
+        ? t("Waiting for AI analysis")
+        : t("Waiting for the AI provider");
   return (
     <div className="progress">
       <LoaderCircle aria-hidden="true" />
-      <span role="status">{message ?? "Running a tool"}…</span>
+      <span role="status">{message ?? t("Running a tool")}…</span>
       <small>{seconds}s</small>
     </div>
   );
@@ -121,29 +123,29 @@ export function ToolFacts({ data: v }: { data: Output }) {
   const facts =
     v.tool === "simulate_loan"
       ? [
-          ["Annual payment", group(v.payment)],
+          [t("Annual payment"), group(v.payment)],
           [
             "DSCR",
             (v.current.dscr && v.projected.dscr
               ? ratio(v.current) + " → "
               : "") + ratio(v.projected),
           ],
-          ["Annual margin", margin(v.projected).label],
-          ["Policy", v.projected.rule + " · " + v.projected.status],
+          [t("Annual margin"), margin(v.projected).label],
+          [t("Policy"), v.projected.rule + " · " + t(v.projected.status)],
         ]
       : [
-          ["Working capital", group(v.fr)],
-          ["Funding needs", group(v.bfr)],
-          ["Net treasury", group(v.treasury)],
+          [t("Working capital"), group(v.fr)],
+          [t("Funding needs"), group(v.bfr)],
+          [t("Net treasury"), group(v.treasury)],
         ];
   return (
     <>
       <b>
-        <ShieldCheck /> Verified figures · MAD
+        <ShieldCheck /> {t("Verified figures · MAD")}
       </b>
       {v.tool === "simulate_loan" && v.inputs.overrides && (
         <p>
-          <b className="hypo">Hypothetical</b> {companySummary(v)}
+          <b className="hypo">{t("Hypothetical")}</b> {companySummary(v)}
         </p>
       )}
       <dl>

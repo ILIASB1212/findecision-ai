@@ -1,3 +1,4 @@
+import { language, t } from "./locale";
 import {
   BookOpen,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
 import {
   group,
   companySummary,
+  localSource,
   loanQuestion,
   section,
   same,
@@ -39,11 +41,11 @@ export function Sources({ data }: { data: Output }) {
     <div className="sources">
       {data.tool === "simulate_loan" && data.inputs.overrides && (
         <p>
-          <b className="hypo">Hypothetical</b> {companySummary(data)}. The
-          passages below describe the original snapshot and policy.
+          <b className="hypo">{t("Hypothetical")}</b> {companySummary(data)}
+          {t(". The passages below describe the original snapshot and policy.")}
         </p>
       )}
-      {docs.map((doc) => (
+      {docs.map(localSource).map((doc) => (
         <article key={doc.id}>
           <a
             href={section(data.case_id, doc.id)}
@@ -69,24 +71,26 @@ export function Verified({ data: v }: { data: Output }) {
       <p>
         {v.inputs.overrides && (
           <>
-            <b className="hypo">Hypothetical</b> {companySummary(v)}.{" "}
+            <b className="hypo">{t("Hypothetical")}</b> {companySummary(v)}
+            .{" "}
           </>
         )}
-        {describe(draftOf(v))}. Annual payment adds {group(v.payment)} MAD.{" "}
+        {describe(draftOf(v))}
+        {t(". Annual payment adds")} {group(v.payment)} MAD.{" "}
         {missing(v) || (
           <>
             DSCR {v.current.dscr !== null ? ratio(v.current) + " → " : ""}
             {ratio(v.projected)}. {margin(v.projected).title}.
           </>
         )}{" "}
-        {v.projected.rule} · {v.projected.status}.
+        {v.projected.rule} · {t(v.projected.status)}.
       </p>
     );
   if (v.tool === "analyze_liquidity")
     return (
       <p>
-        Working capital {group(v.fr)} MAD less funding needs of {group(v.bfr)}{" "}
-        MAD gives net treasury of {group(v.treasury)} MAD.
+        {t("Working capital")} {group(v.fr)} {t("MAD less funding needs of")}{" "}
+        {group(v.bfr)} {t("MAD gives net treasury of")} {group(v.treasury)} MAD.
       </p>
     );
   return null;
@@ -111,42 +115,47 @@ export function Results({
   const incomplete = missing(v);
   const cash = margin(b);
   const amount = (value: string | null) =>
-    value === null ? "Unavailable" : group(value) + " MAD";
+    value === null ? t("Unavailable") : group(value) + " MAD";
   const active = !!m.current;
   return (
     <div className={"results" + (active ? "" : " historical")}>
       <div className="between">
-        <h2>{active ? "Debt service coverage" : "Last calculation"}</h2>
+        <h2>{active ? t("Debt service coverage") : t("Last calculation")}</h2>
         <span className={!active || incomplete ? "stale" : "verified"}>
           <ShieldCheck />
           {!active
-            ? "Historical · " + describe(draftOf(v))
+            ? t("Historical · ") + describe(draftOf(v))
             : incomplete
-              ? "Incomplete data"
-              : "Verified calculation"}
+              ? t("Incomplete data")
+              : t("Verified calculation")}
         </span>
       </div>
       <div className={"chart " + cash.kind} key={JSON.stringify(v.inputs)}>
         <div>
           <span className="muted">
-            Projected DSCR{" "}
-            {hypothetical && <b className="hypo">Hypothetical</b>}
+            {t("Projected DSCR")}{" "}
+            {hypothetical && <b className="hypo">{t("Hypothetical")}</b>}
           </span>
-          <div className={"metric" + (ratio(b).length > 9 ? " compact" : "")}>
+          <div
+            title={b.dscr === null ? missing(v) : group(b.dscr) + "×"}
+            className={"metric" + (ratio(b).length > 9 ? " compact" : "")}
+          >
             {ratio(b)}
           </div>
           <strong className={"risk " + b.rule}>
-            {b.rule} · {b.status}
+            {b.rule} · {t(b.status)}
           </strong>
         </div>
         <div>
           <strong className="margin-title">{incomplete || cash.title}</strong>
           <p>
-            {incomplete ? "Annual payment " + amount(v.payment) : cash.detail}
+            {incomplete
+              ? t("Annual payment ") + amount(v.payment)
+              : cash.detail}
           </p>
           {!incomplete && (
             <small>
-              Baseline {margin(a).label} MAD · Change{" "}
+              {t("Baseline")} {margin(a).label} {t("MAD · Change")}{" "}
               {difference(b.margin_exact, a.margin_exact).replace(/ MAD$/, "")}{" "}
               MAD
             </small>
@@ -172,15 +181,15 @@ export function Results({
             onClick={m.save}
           >
             <Pin />
-            Pin A
+            {t("Pin A")}
           </button>
         )}
         {m.pin && (
           <>
             <b>
-              Pinned A · {describe(draftOf(m.pin))}{" "}
+              {t("Pinned A ·")} {describe(draftOf(m.pin))}{" "}
               {m.pin.inputs.overrides && (
-                <span className="hypo">Hypothetical</span>
+                <span className="hypo">{t("Hypothetical")}</span>
               )}
             </b>
             <button
@@ -188,13 +197,13 @@ export function Results({
               disabled={!active || !compare}
               onClick={m.swap}
             >
-              Swap A and B
+              {t("Swap A and B")}
             </button>
             <button className="plain" onClick={m.restore}>
-              Restore A
+              {t("Restore A")}
             </button>
             <button className="plain" onClick={m.remove}>
-              Remove pin
+              {t("Remove pin")}
             </button>
           </>
         )}
@@ -204,10 +213,11 @@ export function Results({
             onClick={() => {
               if (incomplete)
                 ask(
-                  "For " +
+                  t("For ") +
                     describe(draftOf(v)) +
-                    ", explain why coverage is unavailable. Which figures can we still calculate? " +
-                    "",
+                    t(
+                      ", explain why coverage is unavailable. Which figures can we still calculate? ",
+                    ),
                 );
               else if (previous && compare)
                 ask(comparisonQuestion(previous, v), [
@@ -219,55 +229,57 @@ export function Results({
           >
             <MessagesSquare />
             {incomplete
-              ? "Ask about missing data"
+              ? t("Ask about missing data")
               : compare
-                ? "Ask AI to compare scenarios"
-                : "Ask AI about this scenario"}
+                ? t("Ask AI to compare scenarios")
+                : t("Ask AI about this scenario")}
           </button>
         )}
       </div>
       {m.pin && active && (
         <aside className="previous">
-          <b>Pinned A and live B</b>
+          <b>{t("Pinned A and live B")}</b>
           <Comparison a={m.pin} b={v} />
         </aside>
       )}
       {!m.pin && previous && compare && active && (
         <aside className="previous">
-          <b>Previous scenario</b> · {describe(draftOf(previous))}{" "}
-          {previous.inputs.overrides && <b className="hypo">Hypothetical</b>}
+          <b>{t("Previous scenario")}</b> · {describe(draftOf(previous))}{" "}
+          {previous.inputs.overrides && (
+            <b className="hypo">{t("Hypothetical")}</b>
+          )}
           {(hypothetical || previous.inputs.overrides) && (
             <p>{companySummary(previous)}</p>
           )}
           <br />
-          Annual payment {amount(previous.payment)} → {amount(v.payment)}{" "}
+          {t("Annual payment")} {amount(previous.payment)} → {amount(v.payment)}{" "}
           {previous.projected.dscr !== null && b.dscr !== null && (
             <>
               · DSCR {ratio(previous.projected)} → {ratio(b)}
             </>
           )}
           <br />
-          Margin {margin(previous.projected).label} → {cash.label} MAD
+          {t("Margin")} {margin(previous.projected).label} → {cash.label} MAD
           {transition(previous, v) && <p>{transition(previous, v)}</p>}
         </aside>
       )}
       <div className="table-wrap">
         <table>
           <caption>
-            Annual comparison for {describe(draftOf(v))}{" "}
-            {hypothetical && <b className="hypo">Hypothetical</b>}
+            {t("Annual comparison for")} {describe(draftOf(v))}{" "}
+            {hypothetical && <b className="hypo">{t("Hypothetical")}</b>}
           </caption>
           <thead>
             <tr>
-              <th>Annual figures · MAD</th>
-              {hypothetical && <th>Original</th>}
-              <th>Baseline</th>
-              <th>{m.pin ? "B · Projected" : "Projected"}</th>
+              <th>{t("Annual figures · MAD")}</th>
+              {hypothetical && <th>{t("Original")}</th>}
+              <th>{t("Baseline")}</th>
+              <th>{m.pin ? t("B · Projected") : t("Projected")}</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th>Available cash flow</th>
+              <th>{t("Available cash flow")}</th>
               {hypothetical && (
                 <td>{group(v.company_assumptions.original.cash_flow)}</td>
               )}
@@ -275,19 +287,19 @@ export function Results({
               <td>{group(v.cash_flow)}</td>
             </tr>
             <tr>
-              <th>New loan payment</th>
+              <th>{t("New loan payment")}</th>
               {hypothetical && <td>—</td>}
               <td>—</td>
               <td>{group(v.payment)}</td>
             </tr>
             <tr>
-              <th>Total debt service</th>
+              <th>{t("Total debt service")}</th>
               {hypothetical && <td>{group(original.service)}</td>}
               <td>{group(a.service)}</td>
               <td>{group(b.service)}</td>
             </tr>
             <tr>
-              <th>Annual margin</th>
+              <th>{t("Annual margin")}</th>
               {hypothetical && <td>{margin(original).label}</td>}
               <td>{margin(a).label}</td>
               <td>{cash.label}</td>
@@ -299,7 +311,9 @@ export function Results({
               <td>{ratio(b)}</td>
             </tr>
             <tr>
-              <th>Policy · {a.policy}</th>
+              <th>
+                {t("Policy ·")} {a.policy}
+              </th>
               {(hypothetical ? [original, a, b] : [a, b]).map((point, i) => (
                 <td key={i}>
                   <a
@@ -317,84 +331,96 @@ export function Results({
         </table>
       </div>
       <p className="used">
-        Inputs used · {describe(draftOf(v))}{" "}
+        {t("Inputs used ·")} {describe(draftOf(v))}{" "}
         {hypothetical && (
           <>
-            · {companySummary(v)}. Baseline uses these values before adding the
-            loan.
+            · {companySummary(v)}
+            {t(". Baseline uses these values before adding the loan.")}
           </>
         )}
       </p>
       {a.warnings.length > 0 && (
         <p className="alert">
           <TriangleAlert />
-          Negative net treasury of {amount(l.treasury)} is held fixed.
+          {t("Negative net treasury of")} {amount(l.treasury)}{" "}
+          {t("is held fixed.")}
         </p>
       )}
       {a.service_exact !== null &&
         Number(a.service_exact) === 0 &&
         b.dscr !== null && (
           <p className="alert">
-            Baseline DSCR is undefined because existing service is zero. The new
-            payment makes projected coverage calculable.
+            {t(
+              "Baseline DSCR is undefined because existing service is zero. The new payment makes projected coverage calculable.",
+            )}
           </p>
         )}
       <details>
         <summary>
           <Calculator />
-          Show calculations
+          {t("Show calculations")}
           <ChevronDown />
         </summary>
         <Verified data={v} />
         <p>
-          Annual payment = P × r ÷ (1 − (1 + r)⁻ⁿ), or P ÷ n at zero interest. P
-          is principal, r is the annual rate divided by 100 and n is years.
+          {t(
+            "Annual payment = P × r ÷ (1 − (1 + r)⁻ⁿ), or P ÷ n at zero interest. P is principal, r is the annual rate divided by 100 and n is years.",
+          )}
         </p>
         {a.dscr !== null && b.dscr !== null && (
           <p>
-            Current DSCR = {group(v.cash_flow)} ÷ {group(a.service)} ={" "}
-            {ratio(a)}
+            {t("Current DSCR =")} {group(v.cash_flow)} ÷ {group(a.service)} ={" "}
+            {group(a.dscr)}×
             <br />
-            Projected DSCR = {group(v.cash_flow)} ÷ ({group(a.service)} +{" "}
-            {group(v.payment)}) = {ratio(b)}
+            {t("Projected DSCR =")} {group(v.cash_flow)} ÷ ({group(a.service)} +{" "}
+            {group(v.payment)}) ={" "}
+            {ratio(b).includes("≈") ? group(b.dscr) + "×" : ratio(b)}
           </p>
         )}
-        <p>{v.assumptions.join(" ")}</p>
-        <b>Historical liquidity · MAD</b>
+        <p>{v.assumptions.map(t).join(" ")}</p>
+        <b>{t("Historical liquidity · MAD")}</b>
         {l.calculations.map((line) => (
-          <p key={line}>{line}</p>
+          <p key={line}>
+            {language() === "fr"
+              ? line
+                  .replace("Cash − overdraft", "Disponibilités − découvert")
+                  .replace(/-?\d+(?:\.\d+)?/g, group)
+              : line}
+          </p>
         ))}
         <p>
-          Working capital (FR) less working capital requirements (BFR) gives net
-          treasury.
+          {t(
+            "Working capital (FR) less working capital requirements (BFR) gives net treasury.",
+          )}
         </p>
       </details>
       <details>
         <summary>
           <BookOpen />
-          View policy
+          {t("View policy")}
           <ChevronDown />
         </summary>
         <p>
-          First match wins using unrounded values. Negative treasury is always
-          flagged independently.
+          {t(
+            "First match wins using unrounded values. Negative treasury is always flagged independently.",
+          )}
         </p>
         {[a, b].map((point, i) => (
           <p key={i}>
             <b>
-              {i ? "Projected" : "Current"} · {point.rule}
+              {i ? t("Projected") : t("Current")} · {point.rule}
             </b>{" "}
-            {point.reasons.join(" ")}
+            {point.reasons.map(t).join(" ")}
           </p>
         ))}
         <a href={section(v.case_id, "R1")} target="_blank" rel="noreferrer">
-          All six rules · demo-v1 <ArrowUpRight />
+          {t("All six rules · demo-v1")} <ArrowUpRight />
         </a>
       </details>
       <details>
         <summary>
           <FileText />
-          Source passages
+          {t("Source passages")}
           <ChevronDown />
         </summary>
         <Sources data={v} />

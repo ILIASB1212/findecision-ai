@@ -1,0 +1,1 @@
+"""FinDecision synthetic financial analysis."""

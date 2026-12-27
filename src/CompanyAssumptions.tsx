@@ -1,5 +1,12 @@
+import { t } from "./locale";
 import { ChevronDown, RotateCcw } from "lucide-react";
-import { group, parseFlow, section, type CompanyOverrides } from "./api";
+import {
+  localSource,
+  group,
+  parseFlow,
+  section,
+  type CompanyOverrides,
+} from "./api";
 import type { Scenario } from "./useScenario";
 
 const labels = {
@@ -25,7 +32,7 @@ function errorFor(key: Key, value?: string) {
     parseFlow(key, value);
     return "";
   } catch (e) {
-    return e instanceof Error ? e.message : "Check this amount.";
+    return e instanceof Error ? e.message : t("Check this amount.");
   }
 }
 export function CompanyAssumptions({ model: m }: { model: Scenario }) {
@@ -47,11 +54,11 @@ export function CompanyAssumptions({ model: m }: { model: Scenario }) {
   return (
     <div className="business">
       <p className="context-line">
-        {!m.current && "Last calculation · "}
-        {v.inputs.overrides && <b className="hypo">Hypothetical</b>} Cash flow{" "}
-        <b>{group(effective.cash_flow)}</b> · Existing service{" "}
-        <b>{group(effective.debt_service)}</b> · Historical treasury{" "}
-        <b>{group(v.liquidity.treasury)}</b> MAD
+        {!m.current && t("Last calculation · ")}
+        {v.inputs.overrides && <b className="hypo">{t("Hypothetical")}</b>}{" "}
+        {t("Cash flow")} <b>{group(effective.cash_flow)}</b>{" "}
+        {t("· Existing service")} <b>{group(effective.debt_service)}</b>{" "}
+        {t("· Historical treasury")} <b>{group(v.liquidity.treasury)}</b> MAD
       </p>
       <div className="business-tools">
         <button
@@ -60,7 +67,7 @@ export function CompanyAssumptions({ model: m }: { model: Scenario }) {
           aria-expanded={open}
           onClick={() => m.setCompanyOpen(!open)}
         >
-          Edit company assumptions <ChevronDown />
+          {t("Edit company assumptions")} <ChevronDown />
         </button>
         {(open || overrides) && (
           <button
@@ -68,16 +75,16 @@ export function CompanyAssumptions({ model: m }: { model: Scenario }) {
             disabled={!overrides}
             onClick={() => m.edit({ ...m.draft, overrides: undefined }, true)}
           >
-            <RotateCcw /> Reset assumptions
+            <RotateCcw /> {t("Reset assumptions")}
           </button>
         )}
       </div>
       {absent && (
         <p className="source-warning">
-          Annual cash flow is missing from the original snapshot.{" "}
+          {t("Annual cash flow is missing from the original snapshot.")}{" "}
           {overrides?.cash_flow === undefined && (
             <button className="plain" onClick={m.showMissing}>
-              Supply a hypothetical cash flow
+              {t("Supply a hypothetical cash flow")}
             </button>
           )}
         </p>
@@ -89,10 +96,12 @@ export function CompanyAssumptions({ model: m }: { model: Scenario }) {
               error = errorFor(key, raw);
             const originalValue = original[key];
             const reset =
-              key === "cash_flow" ? "Reset cash flow" : "Reset debt payments";
+              key === "cash_flow"
+                ? t("Reset cash flow")
+                : t("Reset debt payments");
             return (
               <div key={key}>
-                <label htmlFor={key}>{labels[key]}</label>
+                <label htmlFor={key}>{t(labels[key])}</label>
                 <div className="field">
                   <input
                     id={key}
@@ -101,7 +110,7 @@ export function CompanyAssumptions({ model: m }: { model: Scenario }) {
                     maxLength={22}
                     aria-invalid={!!error}
                     aria-describedby={key + "-info"}
-                    placeholder="Missing"
+                    placeholder={t("Missing")}
                     value={
                       raw ??
                       (originalValue === null ? "" : group(originalValue))
@@ -121,8 +130,10 @@ export function CompanyAssumptions({ model: m }: { model: Scenario }) {
                 </div>
                 <div id={key + "-info"}>
                   <small>
-                    Original · {group(originalValue)}{" "}
-                    {raw !== undefined && <b className="hypo">Hypothetical</b>}
+                    {t("Original ·")} {group(originalValue)}{" "}
+                    {raw !== undefined && (
+                      <b className="hypo">{t("Hypothetical")}</b>
+                    )}
                   </small>
                   {error && <p className="field-error">{error}</p>}
                 </div>
@@ -133,9 +144,9 @@ export function CompanyAssumptions({ model: m }: { model: Scenario }) {
         <div
           className="shortcuts"
           role="group"
-          aria-label="Cash flow relative to original"
+          aria-label={t("Cash flow relative to original")}
         >
-          <span>Cash flow</span>
+          <span>{t("Cash flow")}</span>
           {[-20, -10, 0, 10].map((p) => {
             const value =
               p && original.cash_flow !== null
@@ -152,20 +163,23 @@ export function CompanyAssumptions({ model: m }: { model: Scenario }) {
                 }
                 onClick={() => edit("cash_flow", value, true)}
               >
-                {p === 0 ? "Original" : (p < 0 ? "−" : "+") + Math.abs(p) + "%"}
+                {p === 0
+                  ? t("Original")
+                  : (p < 0 ? "−" : "+") + Math.abs(p) + "%"}
               </button>
             );
           })}
         </div>
         <p className="snapshot">
           <a href={section(m.id, "flows")} target="_blank" rel="noreferrer">
-            Original FY2025 evidence
+            {t("Original FY2025 evidence")}
           </a>{" "}
-          · {v.sources.find((s) => s.id === "flows")?.excerpt}
+          · {v.sources.map(localSource).find((s) => s.id === "flows")?.excerpt}
         </p>
         <small>
-          Edits affect this scenario only. Zero debt service makes DSCR
-          undefined until there is a payment.
+          {t(
+            "Edits affect this scenario only. Zero debt service makes DSCR undefined until there is a payment.",
+          )}
         </small>
       </div>
     </div>

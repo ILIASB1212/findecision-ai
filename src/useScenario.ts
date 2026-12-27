@@ -1,3 +1,4 @@
+import { t } from "./locale";
 import { useEffect, useRef, useState } from "react";
 import {
   defaults,
@@ -46,7 +47,7 @@ export function useScenario(
       set((old) => ({
         ...old,
         phase: "invalid",
-        message: e instanceof Error ? e.message : "Check your loan inputs.",
+        message: e instanceof Error ? e.message : t("Check your loan inputs."),
       }));
       return;
     }
@@ -74,7 +75,7 @@ export function useScenario(
           result.tool !== "simulate_loan" ||
           JSON.stringify(inputs(draftOf(result), id)) !== key
         )
-          throw new Error("Unexpected scenario response.");
+          throw new Error(t("Unexpected scenario response."));
         if (seq !== sequence.current || active.current?.key !== key) return;
         set((old) => ({
           phase: "ready",
@@ -92,7 +93,7 @@ export function useScenario(
             message:
               e instanceof Error && e.name === "Error"
                 ? e.message
-                : "Calculation failed. Check the local service and retry.",
+                : t("Calculation failed. Check the local service and retry."),
           }));
       } finally {
         if (seq === sequence.current) active.current = null;

@@ -1,3 +1,4 @@
+import { t } from "./locale";
 import { language } from "./locale";
 import {
   businessText,
@@ -30,15 +31,29 @@ function driver(a: Analysis, b: Analysis) {
     a.current.service === null ||
     b.current.service === null
   )
-    return "A missing input prevents a comparison of annual margins.";
+    return t("A missing input prevents a comparison of annual margins.");
+  if (language() === "fr") {
+    const changes = [
+      a.cash_flow !== b.cash_flow ? "flux disponible" : "",
+      a.current.service !== b.current.service ? "service existant" : "",
+      direction(b.payment_exact, a.payment_exact) ? "nouvelle annuité" : "",
+    ].filter(Boolean);
+    if (!changes.length)
+      return t("Annual cash flow and payments are unchanged.");
+    return (
+      "Variation de la marge annuelle liée aux changements suivants — " +
+      new Intl.ListFormat("fr").format(changes) +
+      "."
+    );
+  }
   const factors = [
-    ["cash flow", direction(b.cash_flow, a.cash_flow)],
+    [t("cash flow"), direction(b.cash_flow, a.cash_flow)],
     ["existing debt payments", direction(b.current.service, a.current.service)],
     ["new annual payment", direction(b.payment_exact, a.payment_exact)],
   ]
     .filter(([, change]) => change)
     .map(([name, change]) => change + " " + name);
-  if (!factors.length) return "Annual cash flow and payments are unchanged.";
+  if (!factors.length) return t("Annual cash flow and payments are unchanged.");
   const subject = new Intl.ListFormat("en").format(factors);
   const change = direction(after, before);
   const amount = difference(after, before).replace(
@@ -63,28 +78,32 @@ export function Comparison({
   expected?: Pair;
 }) {
   const rows = [
-    ["Loan amount", a?.inputs.principal_mad, b?.inputs.principal_mad],
-    ["Rate", a?.inputs.annual_rate_pct, b?.inputs.annual_rate_pct, "%"],
+    [t("Loan amount"), a?.inputs.principal_mad, b?.inputs.principal_mad],
+    [t("Rate"), a?.inputs.annual_rate_pct, b?.inputs.annual_rate_pct, "%"],
     [
-      "Term",
+      t("Term"),
       a?.inputs.term_years.toString(),
       b?.inputs.term_years.toString(),
-      " yr",
+      language() === "fr" ? " ans" : " yr",
     ],
-    ["Annual payment", a?.payment, b?.payment],
-    ["Total service", a?.projected.service, b?.projected.service],
+    [t("Annual payment"), a?.payment, b?.payment],
+    [t("Total service"), a?.projected.service, b?.projected.service],
   ] as const;
   return (
     <div className="comparison">
       <div className="compare-line">
-        <b>Annual · MAD</b>
+        <b>{t("Annual · MAD")}</b>
         <b>
           A{" "}
-          {a?.inputs.overrides && <small className="hypo">Hypothetical</small>}
+          {a?.inputs.overrides && (
+            <small className="hypo">{t("Hypothetical")}</small>
+          )}
         </b>
         <b>
           B{" "}
-          {b?.inputs.overrides && <small className="hypo">Hypothetical</small>}
+          {b?.inputs.overrides && (
+            <small className="hypo">{t("Hypothetical")}</small>
+          )}
         </b>
         <b>B − A</b>
       </div>
@@ -109,13 +128,15 @@ export function Comparison({
       ))}
       {(["cash_flow", "debt_service"] as const).map((k) => (
         <div className="compare-line" key={k}>
-          <span>{k === "cash_flow" ? "Cash flow" : "Existing service"}</span>
+          <span>
+            {k === "cash_flow" ? t("Cash flow") : t("Existing service")}
+          </span>
           {[a, b].map((v, i) => (
             <span key={i}>
               {v ? (
                 <>
                   {group(v.company_assumptions.effective[k])}
-                  <small>{v.company_assumptions.provenance[k]}</small>
+                  <small>{t(v.company_assumptions.provenance[k])}</small>
                 </>
               ) : (
                 "—"
@@ -133,7 +154,7 @@ export function Comparison({
         </div>
       ))}
       <div className="compare-line">
-        <span>Margin</span>
+        <span>{t("Margin")}</span>
         <span>{a ? margin(a.projected).label : "—"}</span>
         <span>{b ? margin(b.projected).label : "—"}</span>
         <span>
@@ -153,7 +174,7 @@ export function Comparison({
         </span>
       </div>
       <div className="compare-line">
-        <span>Rule</span>
+        <span>{t("Rule")}</span>
         <b>{a?.projected.rule ?? "—"}</b>
         <b>{b?.projected.rule ?? "—"}</b>
         <span>—</span>
@@ -170,7 +191,7 @@ export function Comparison({
           </p>
         ) : expected ? (
           <p key={i}>
-            Missing result for {i ? "B" : "A"} · {describe(expected[i])}
+            {t("Missing result for")} {i ? "B" : "A"} · {describe(expected[i])}
           </p>
         ) : null,
       )}
