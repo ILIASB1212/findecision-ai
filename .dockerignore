@@ -1,0 +1,15 @@
+*
+!server/
+!server/**
+!src/
+!src/**
+!package.json
+!package-lock.json
+!requirements.lock
+!index.html
+!callback.html
+!vite.config.ts
+!tsconfig.json
+!playwright.config.ts
+!nginx.conf
+**/__pycache__/

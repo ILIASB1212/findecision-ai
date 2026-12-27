@@ -1,0 +1,50 @@
+.env
+input from user/
+ui inspiration/
+# Local project briefs and reference materials
+/AGENT.md
+/explain.md
+/FinDecision_Interactive_Update.md
+/FinDecision_Manual_Scenarios.md
+# Private keys, local configuration and recordings
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.jks
+*.har
+*.trace
+.auth/
+.aws/
+.codex/
+*.local
+*.local.*
+*.sqlite*
+*.db
+*.dump
+*.bak
+*.session
+*.code-workspace
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+.env.*
+!.env.example
+.work/
+.venv/
+node_modules/
+dist/
+*.log
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+test-results/
+playwright-report/
+.logfire/
+*.tsbuildinfo
+.npm-cache/
+
+/FinDecision-AI-public.zip

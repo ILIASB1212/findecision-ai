@@ -1,0 +1,22 @@
+services:
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      REDIS_URL: redis://cache:6379
+    depends_on:
+      - cache
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        VITE_TENSORPASS_SITE_KEY: ${VITE_TENSORPASS_SITE_KEY:-}
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - api
+  cache:
+    image: redis:8-alpine
+    command: ["redis-server","--save","","--appendonly","no","--maxmemory","32mb","--maxmemory-policy","allkeys-lru"]
