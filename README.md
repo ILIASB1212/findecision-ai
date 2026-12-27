@@ -1,29 +1,67 @@
 # FinDecision AI
 
-**Explore how a loan changes a company’s ability to repay debt.** Change the principal, interest rate, term or annual cash flow. Compare two scenarios, inspect the policy behind each result and export a report in English or French.
+How much of a cash-flow decline can a borrower absorb? FinDecision AI lets analysts stress-test a loan, compare two scenarios and trace a change in risk to the numbers and policy rules behind it. The calculator and PDF reports work in English and French without an AI account.
 
-Synthetic data · Illustrative policy · For demonstration only.
+**Synthetic data · Illustrative policy · For demonstration only.**
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [TensorPass](#tensorpass-integration) · [Evaluation](docs/evaluation.md) · [English PDF](output/pdf/FinDecision-Atlas-EN.pdf) · [French PDF](output/pdf/FinDecision-Atlas-FR.pdf)
+[Quick start](#quick-start) · [Live verification](#live-verification) · [Engineering evaluation](docs/evaluation.md) · [GitHub Actions](https://github.com/ILIASB1212/findecision-ai/actions/runs/52146179666)
 
-![FinDecision loan simulator for Atlas Components, with a local DSCR curve and the TensorPass chat panel](docs/simulator.png)
+## TensorPass integration
 
-## Try a cash-flow stress test
+**Python calculates the figures. The connected AI explains them.** The [React chat](src/Chat.tsx) uses TensorPass AI Connect to let the user choose an account and ask a question. Editing assumptions and preparing a draft stay local. On **Send**, the selected provider receives the conversation, tool definitions and tool results.
 
-The local simulator works without an AI account. Select **Atlas Components**, set the loan to **100,000 MAD** at **0%** over **five years**, then **Pin A**. Open **Edit company assumptions** and choose **−10%**. The shortcut always uses the original cash flow.
+For a comparison, the [browser tool](src/chatTools.ts) captures both approved scenarios. The model calls `compare_scenarios` with no arguments. The browser sends each scenario to the same read-only MCP `simulate_loan` tool and checks the returned inputs and cash-flow sources. If either result is missing or mismatched, the UI marks the comparison incomplete and withholds the AI explanation.
 
-| Annual figures, FY2025 | A · Original | B · Stress test | B − A |
-| --- | ---: | ---: | ---: |
-| Cash available for debt service | 224,000 MAD | 201,600 MAD | −22,400 MAD |
-| Existing payments | 200,000 MAD | 200,000 MAD | 0 MAD |
-| New payment | 20,000 MAD | 20,000 MAD | 0 MAD |
-| Annual margin | +4,000 MAD | −18,400 MAD | −22,400 MAD |
-| Projected debt service coverage ratio (DSCR) | 1.02× | 0.92× | −0.10× |
-| Matched rule | R4 · Manual review | R3 · High repayment risk | — |
+![Atlas Components loan simulator with a coverage curve, policy result and TensorPass chat](docs/simulator.png)
 
-Open **Find 1.00× break-even** to see how the maximum qualifying principal falls from 120,000 MAD to 8,000 MAD. **Export PDF** includes both scenarios when A is pinned. **FR** switches the interface, methodology, evidence and report language while preserving your inputs.
+[Atlas stress test](docs/atlas-stress.png) · [Mobile editor](docs/atlas-mobile.png) · [French interface](docs/polish-fr.png) · [English report](output/pdf/FinDecision-Atlas-EN.pdf) · [French report](output/pdf/FinDecision-Atlas-FR.pdf)
 
-[Guided demo](docs/demo.md) · [French desktop](docs/polish-fr.png) · [Mobile editor](docs/atlas-mobile.png) · [Full comparison](docs/atlas-stress.png) · [Simulated AI conversation](docs/comparison.png)
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI["React + TypeScript"]
+    SDK["TensorPass AI Connect"]
+    PDF["PDF export"]
+    UI -->|Send question| SDK
+    UI -->|Verified figures| PDF
+  end
+  SDK <-->|Conversation and tool results| AI["Selected AI account"]
+  subgraph FastAPI
+    REST["REST calculator"]
+    MCP["Streamable HTTP MCP"]
+    Checks["Session scope and input validation"]
+    Engine["Decimal calculations and policy"]
+    Evidence["Versioned financial evidence"]
+    REST --> Checks
+    MCP --> Checks
+    Checks --> Engine
+    Checks --> Evidence
+  end
+  UI <-->|Local scenarios| REST
+  SDK <-->|Read-only calls| MCP
+```
+
+REST and MCP share one [financial engine](server/domain.py). It evaluates rules on unrounded values and reports the debt service coverage ratio (DSCR) as undefined when total payments are zero. The [MCP server](server/main.py) exposes four tools for snapshots, liquidity, loan simulation and evidence retrieval. Provider credentials stay out of FastAPI.
+
+[Request sequence, formulas and policy rules](docs/architecture.md) · [Configuration](docs/architecture.md#configure-a-connection)
+
+## Live verification
+
+On **December 27, 2026**, an independent tester connected a real ChatGPT account through TensorPass and asked why the rule changed for Atlas Components FY2025. The loan stayed at **100,000 MAD, 0% interest, five years**. Only the hypothetical cash flow changed.
+
+| Annual measure | A · Original | B · 10% lower cash flow |
+| --- | ---: | ---: |
+| Available cash flow | 224,000 MAD | 201,600 MAD |
+| Total debt payments | 220,000 MAD | 220,000 MAD |
+| Margin | +4,000 MAD | −18,400 MAD |
+| Projected DSCR | 1.02× | 0.92× |
+| Policy | R4 · Manual review | R3 · High repayment risk |
+
+`compare_scenarios` succeeded. Both MCP `simulate_loan` calls completed. Scenario B included `{"overrides":{"cash_flow":"201600.00"}}`. ChatGPT correctly explained the **22,400 MAD decrease in annual margin** and cited the supporting evidence. The tester observed **9.9 seconds** for this single response.
+
+[Repeat the live comparison](docs/demo.md#live-comparison-regression)
 
 ## Quick start
 
@@ -36,93 +74,28 @@ npm ci
 npm run dev
 ```
 
-Open [FinDecision on localhost](http://127.0.0.1:5173/). The launcher starts Vite and a single Uvicorn process on port 8000. Use the same hostname throughout the session. Stop both processes with Ctrl+C. Windows PowerShell users can substitute `npm.cmd` for `npm`.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173/). The launcher starts Vite and FastAPI on ports 5173 and 8000. No `.env` file is required for local calculations. On Windows, use `npm.cmd` if PowerShell blocks `npm`.
 
-No environment file is required for the calculator, local evidence or PDF downloads. For optional integrations, copy [.env.example](.env.example) to a new `.env` and restart the app. Never commit local credentials.
+**Try the example.** Select Atlas Components, enter the loan above and choose **Pin A**. Under **Edit company assumptions**, select **−10%**. Compare the two margins, then try **Find 1.00× break-even** or **Export PDF**.
 
-**Docker alternative.** Stop the development servers and run `docker compose up --build`. Nginx serves the built app at the same URL and proxies the API. Redis runs inside the Compose network. Remote telemetry is off in this configuration.
+**Optional AI chat.** Use an unlocked AI Wallet or copy [.env.example](.env.example) to `.env`, set the public `VITE_TENSORPASS_SITE_KEY` for your local origin and restart. Web sign-in returns to `/callback.html`. Choose **Connect AI**, select an account, review the attached scenarios and send **Why did my rule change?** Provider charges may apply. Keep credentials out of Git.
 
-## Architecture
+**Docker alternative.** Stop the local servers and run `docker compose up --build` to serve the app at the same address.
 
-```mermaid
-flowchart LR
-  subgraph Browser
-    UI["React + TypeScript"]
-    SDK["TensorPass AI Connect"]
-    PDF["Local PDF export"]
-    UI -->|Verified snapshot| PDF
-    UI -->|Explicit send| SDK
-  end
-  SDK <-->|Conversation and tool outputs| AI["User-selected AI account"]
-  subgraph Local["FastAPI"]
-    REST["REST tools and sensitivity"]
-    MCP["Streamable HTTP MCP"]
-    Service["Session scope and input validation"]
-    Engine["Decimal engine and policy"]
-    Evidence["Versioned evidence and retrieval"]
-    REST --> Service
-    MCP --> Service
-    Service --> Engine
-    Service --> Evidence
-  end
-  UI <-->|Local calculation| REST
-  SDK <-->|Read-only tool calls| MCP
-  Service -.-> Cache["Optional Redis"]
-  Service -.-> Logs["Logfire and LangSmith"]
-```
+## Evaluation summary
 
-Both transports use the same [financial engine](server/domain.py). It computes fixed-rate annual payments, annual margin and coverage with 50-digit Decimal precision. Policy uses unrounded values. The interface rounds half up to two places and marks values just above or below a threshold. A missing cash flow and a zero denominator both prevent a coverage decision, with separate explanations. Historical treasury stays fixed.
-
-The [operating guide](docs/architecture.md) includes the request sequence, formulas, policy table, environment variables, input limits and tracing details.
-
-## TensorPass integration
-
-1. For browser sign-in, set the public `VITE_TENSORPASS_SITE_KEY` for your local origin. The callback is `/callback.html`. An installed, unlocked AI Wallet can also connect. See the [React quickstart](https://tensorpass.app/docs/quickstart/react).
-2. Select **Connect AI** and choose the account. Preparing a draft or editing a slider does not call a model. Review the attached scenarios, then press **Send** or Enter. Your provider may charge for inference.
-3. Inspect the returned figures and linked evidence. A change to attached assumptions marks the draft stale. Refresh it or keep the text alone. Applying a different scenario from chat requires an explicit action after reviewing the changes.
-
-[The browser client](src/main.tsx) uses `AiConnectProvider` and [the chat module](src/Chat.tsx) uses `useAiChat` with a scoped `McpToolSource`. The selected provider receives the conversation, tool definitions, attached scenario inputs and tool results. FastAPI handles local calculations and tool arguments. It has no model gateway or provider credentials.
-
-| Read-only MCP tool | Purpose |
+| Check | Result |
 | --- | --- |
-| `get_financial_snapshot` | Retrieve the permitted company and fiscal year |
-| `analyze_liquidity` | Reconcile working capital, funding needs and net treasury |
-| `simulate_loan` | Calculate annual payments, coverage, margin and matched rules |
-| `search_evidence` | Retrieve scoped passages with stable citations |
+| Python | 67 tests passed |
+| Chromium | 46 tests passed using a simulated wallet for AI interactions, the real TensorPass SDK and local MCP server |
+| Hosted CI | [GitHub Actions run 52146179666](https://github.com/ILIASB1212/findecision-ai/actions/runs/52146179666) passed |
+| Retrieval | BM25 and hybrid retrieval each scored 14/14 Recall@3 on the small authored dataset. Hybrid retrieval showed no measurable improvement on this set. |
+| PDF inspection | 10 exports across English and French, 20 pages reviewed |
 
-For an attached A/B comparison, [the browser wrapper](src/chatTools.ts) exposes `compare_scenarios` to TensorPass. It accepts no financial arguments and calls the existing `simulate_loan` tool for each submitted scenario. See the [live verification steps](docs/demo.md#live-comparison-regression).
+See the [evaluation report](docs/evaluation.md) for test coverage, the comparison fix and [reproduction commands](docs/evaluation.md#reproduce-the-checks).
 
-The SDK uses `/api/mcp`. Equivalent REST tools are available at `/api/tools/{name}`. The server checks the demo session before reading case data or cache entries. French methodology links add `?lang=fr` and retain the original document IDs, versions and section anchors.
+## Limitations
 
-## Verification
-
-Activate the virtual environment with `source .venv/bin/activate` on macOS or Linux, or `.\.venv\Scripts\Activate.ps1` in PowerShell. Then run the following from the repository root.
-
-```sh
-python -m pytest -q
-ruff check server tests
-python -m mypy server --follow-imports=silent --ignore-missing-imports
-npm run lint
-npm run build
-npx playwright install chromium
-npm run test:e2e
-```
-
-Playwright starts the development server if needed. The browser tests isolate external traffic and use a simulated wallet with the real local MCP service. To test the proxy separately, start the app, set `DEMO_TEST_ORIGIN` to `http://127.0.0.1:5173` and run `python -m pytest -q tests/test_api.py`.
-
-| Local check | Result |
-| --- | --- |
-| Python tests | 67 passed |
-| Chromium tests | 46 passed |
-| Retrieval Recall@3 | 14/14 for each of the two modes on the authored question set |
-| PDF inspection | 10 bilingual exports, 20 pages |
-| Type checks, lint and production build | Passed with a bundle-size advisory |
-
-See [evaluation results](docs/evaluation.md) for the exact scope, [CI workflow](.github/workflows/checks.yml) for automated checks and [live checklist](docs/demo.md#optional-live-tensorpass-checklist) for opt-in account testing.
-
-## Scope and limitations
-
-- Only three synthetic FY2025 cases are available. No file uploads, real statements, credit approvals or lending recommendations are supported.
-- A single-process demo session restricts case access. Real customer authentication, distributed rate limiting and production deployment controls are outside this demo.
-- AI commentary can be wrong. Check the verified tool figures and sources. The tests did not use a live AI account or compare providers.
-- Use synthetic information only. Optional Logfire and LangSmith exporters record operational metadata. Remote delivery, live Redis and container startup were not verified in this pass.
+- The three synthetic cases and illustrative policy support demonstrations only. The app does not assess real borrowers or issue credit decisions.
+- The independent live check covered one ChatGPT response. No cross-provider comparison was performed. Verify AI commentary against the tool results and citations.
+- The single-process demo session lacks production identity and distributed access controls. Use synthetic inputs only.
