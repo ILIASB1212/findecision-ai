@@ -5,6 +5,14 @@ services:
       target: api
     environment:
       REDIS_URL: redis://cache:6379
+      # Forward only the backend telemetry settings. Never pass the whole .env.
+      ENABLE_REMOTE_TELEMETRY: ${ENABLE_REMOTE_TELEMETRY:-false}
+      LOGFIRE_CONSOLE: ${LOGFIRE_CONSOLE:-true}
+      LOGFIRE_TOKEN: ${LOGFIRE_TOKEN:-}
+      LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+      LANGSMITH_PROJECT: ${LANGSMITH_PROJECT:-findecision}
+      LANGSMITH_ENDPOINT: ${LANGSMITH_ENDPOINT:-}
     depends_on:
       - cache
   web:
